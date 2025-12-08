@@ -1,0 +1,11 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Nếu file hoặc thư mục tồn tại → phục vụ trực tiếp
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Còn không → chuyển tất cả về index.php
+    RewriteRule ^(.*)$ index.php [QSA,L]
+</IfModule>
