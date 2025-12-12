@@ -20,7 +20,7 @@
                 </div>
                 <div class="col-md-6 text-md-end">
                     <p>© <?php echo date('Y'); ?> - Tất cả các quyền được bảo lưu</p>
-                    <p>Email: support@personal-finance.com</p>
+                    <p>Email: personal-finance@gmail.com</p>
                 </div>
             </div>
         </div>
