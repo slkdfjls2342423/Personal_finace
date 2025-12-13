@@ -6,7 +6,7 @@ class Database {
     private $username = "root";
     private $password = "";
     private $database = "personal_finance";
-    public $conn;
+    private $conn;
 
     public function __construct() {
         $this->conn = new mysqli($this->host, $this->username, $this->password, $this->database);
@@ -24,7 +24,7 @@ class Database {
 }
 
 function isLoggedIn() {
-    return isset($_SESSION['user_id']);
+    return isset($_SESSION['userid']);
 }
 
 function redirectIfNotLoggedIn() {
@@ -34,9 +34,9 @@ function redirectIfNotLoggedIn() {
     }
 }
 
-function getUserInfo($conn, $user_id) {
+function getUserInfo($conn, $userid) {
     $stmt = $conn->prepare("SELECT * FROM users WHERE id = ?");
-    $stmt->bind_param("i", $user_id);
+    $stmt->bind_param("i", $userid);
     $stmt->execute();
     $result = $stmt->get_result();
     return $result->fetch_assoc();

@@ -129,7 +129,7 @@
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
                                 <i class="fas fa-user-circle me-1"></i>
-                                <?php echo $_SESSION['full_name'] ?? $_SESSION['username']; ?>
+                                <?php echo $_SESSION['fullname'] ?? $_SESSION['username']; ?>
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end">
                                 <li><a class="dropdown-item" href="profile.php"><i class="fas fa-user me-2"></i>Hồ sơ</a></li>
@@ -151,7 +151,7 @@
         </div>
     </nav>
     
-    <?php if (isset($_SESSION['user_id'])): ?>
+    <?php if (isset($_SESSION['userid'])): ?>
     <div class="container-fluid">
         <div class="row">
             <!-- Sidebar -->
@@ -171,16 +171,6 @@
                         <li class="nav-item">
                             <a class="nav-link <?php echo basename($_SERVER['PHP_SELF']) == 'categories.php' ? 'active' : ''; ?>" href="categories.php">
                                 <i class="fas fa-list"></i> Danh mục
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link <?php echo basename($_SERVER['PHP_SELF']) == 'reports.php' ? 'active' : ''; ?>" href="reports.php">
-                                <i class="fas fa-chart-bar"></i> Báo cáo
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link <?php echo basename($_SERVER['PHP_SELF']) == 'contact.php' ? 'active' : ''; ?>" href="contact.php">
-                                <i class="fas fa-envelope"></i> Liên hệ
                             </a>
                         </li>
                     </ul>

@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     if (empty($username) || empty($password)) {
         $error = 'Vui lòng nhập tên đăng nhập và mật khẩu';
     } else {
-        $stmt = $conn->prepare("SELECT id, username, password, full_name FROM users WHERE username = ? OR email = ?");
+        $stmt = $conn->prepare("SELECT id, username, password, fullname FROM users WHERE username = ? OR email = ?");
         $stmt->bind_param("ss", $username, $username);
         $stmt->execute();
         $result = $stmt->get_result();
@@ -21,9 +21,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $user = $result->fetch_assoc();
             
             if (password_verify($password, $user['password'])) {
-                $_SESSION['user_id'] = $user['id'];
+                $_SESSION['userid'] = $user['id'];
                 $_SESSION['username'] = $user['username'];
-                $_SESSION['full_name'] = $user['full_name'];
+                $_SESSION['fullname'] = $user['fullname'];
                 
                 header("Location: dashboard.php");
                 exit();

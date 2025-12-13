@@ -11,11 +11,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $email = trim($_POST['email']);
     $password = $_POST['password'];
     $confirm_password = $_POST['confirm_password'];
-    $full_name = trim($_POST['full_name']);
-    $phone = trim($_POST['phone']);
+    $fullname = trim($_POST['fullname']);
     
     // Validation
-    if (empty($username) || empty($email) || empty($password)) {
+    if (empty($username) || empty($email) || empty($password) || empty($confirm_password) || empty($fullname)) {
         $error = 'Vui lòng điền đầy đủ thông tin bắt buộc';
     } elseif ($password !== $confirm_password) {
         $error = 'Mật khẩu xác nhận không khớp';
@@ -35,14 +34,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $hashed_password = password_hash($password, PASSWORD_DEFAULT);
             
             // Insert user
-            $stmt = $conn->prepare("INSERT INTO users (username, email, password, full_name, phone) VALUES (?, ?, ?, ?, ?)");
-            $stmt->bind_param("sssss", $username, $email, $hashed_password, $full_name, $phone);
+            $stmt = $conn->prepare("INSERT INTO users (username, email, password, fullname) VALUES (?, ?, ?, ?)");
+            $stmt->bind_param("ssss", $username, $email, $hashed_password, $fullname);
             
             if ($stmt->execute()) {
                 $success = 'Đăng ký thành công! Bạn có thể đăng nhập ngay bây giờ.';
             } else {
                 $error = 'Đã xảy ra lỗi. Vui lòng thử lại sau.';
             }
+            
         }
     }
 }
@@ -98,14 +98,9 @@ include 'includes/header.php';
                         
                         <div class="row">
                             <div class="col-md-6 mb-3">
-                                <label for="full_name" class="form-label">Họ và tên</label>
-                                <input type="text" class="form-control" id="full_name" name="full_name"
-                                       value="<?php echo $_POST['full_name'] ?? ''; ?>">
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="phone" class="form-label">Số điện thoại</label>
-                                <input type="tel" class="form-control" id="phone" name="phone"
-                                       value="<?php echo $_POST['phone'] ?? ''; ?>">
+                                <label for="fullname" class="form-label">Họ và tên</label>
+                                <input type="text" class="form-control" id="fullname" name="fullname"
+                                       value="<?php echo $_POST['fullname'] ?? ''; ?>">
                             </div>
                         </div>
                         

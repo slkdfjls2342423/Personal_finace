@@ -4,23 +4,21 @@ $db = new Database();
 $conn = $db->getConnection();
 
 // Kiểm tra đăng nhập
-if (!isset($_SESSION['user_id'])) {
+if (!isset($_SESSION['userid'])) {
     header("Location: login.php");
     exit();
 }
 
-$user_id = $_SESSION['user_id'];
+$userid = $_SESSION['userid'];
 $message = '';
 
 // Xử lý thêm danh mục
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['add_category'])) {
     $name = trim($_POST['name']);
     $type = $_POST['type'];
-    $color = $_POST['color'];
-    $icon = $_POST['icon'];
     
-    $stmt = $conn->prepare("INSERT INTO categories (user_id, name, type, color, icon) VALUES (?, ?, ?, ?, ?)");
-    $stmt->bind_param("issss", $user_id, $name, $type, $color, $icon);
+    $stmt = $conn->prepare("INSERT INTO categories (userid, name, type) VALUES (?, ?, ?)");
+    $stmt->bind_param("iss", $userid, $name, $type);
     
     if ($stmt->execute()) {
         $message = '<div class="alert alert-success">Thêm danh mục thành công!</div>';
@@ -43,8 +41,8 @@ if (isset($_GET['delete'])) {
     if ($transaction_count > 0) {
         $message = '<div class="alert alert-danger">Không thể xóa danh mục đã có giao dịch!</div>';
     } else {
-        $stmt = $conn->prepare("DELETE FROM categories WHERE id = ? AND user_id = ?");
-        $stmt->bind_param("ii", $delete_id, $user_id);
+        $stmt = $conn->prepare("DELETE FROM categories WHERE id = ? AND userid = ?");
+        $stmt->bind_param("ii", $delete_id, $userid);
         if ($stmt->execute()) {
             $message = '<div class="alert alert-success">Xóa danh mục thành công!</div>';
         }
@@ -52,7 +50,7 @@ if (isset($_GET['delete'])) {
 }
 
 // Lấy danh sách danh mục
-$categories_result = $conn->query("SELECT * FROM categories WHERE user_id = $user_id ORDER BY type, name");
+$categories_result = $conn->query("SELECT * FROM categories WHERE userid = $userid ORDER BY type, name");
 ?>
 
 <?php 
@@ -80,21 +78,16 @@ include 'includes/header.php';
                 <div class="row">
                     <?php 
                     $categories_result->data_seek(0); // Reset pointer
-                    $has_income = false;
+                    $has_Thu = false;
                     while ($category = $categories_result->fetch_assoc()): 
-                        if ($category['type'] == 'income'): 
-                            $has_income = true;
+                        if ($category['type'] == 'Thu'): 
+                            $has_Thu = true;
                     ?>
                     <div class="col-md-6 mb-3">
                         <div class="card">
                             <div class="card-body">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <div>
-                                        <span class="badge me-2" style="background-color: <?php echo $category['color']; ?>">
-                                            <?php if ($category['icon']): ?>
-                                            <i class="<?php echo $category['icon']; ?>"></i>
-                                            <?php endif; ?>
-                                        </span>
                                         <strong><?php echo $category['name']; ?></strong>
                                     </div>
                                     <div>
@@ -110,7 +103,7 @@ include 'includes/header.php';
                     </div>
                     <?php endif; endwhile; ?>
                     
-                    <?php if (!$has_income): ?>
+                    <?php if (!$has_Thu): ?>
                     <div class="col-12 text-center">
                         <p class="text-muted">Chưa có danh mục thu nhập nào</p>
                     </div>
@@ -130,21 +123,16 @@ include 'includes/header.php';
                 <div class="row">
                     <?php 
                     $categories_result->data_seek(0); // Reset pointer
-                    $has_expense = false;
+                    $has_Chi = false;
                     while ($category = $categories_result->fetch_assoc()): 
-                        if ($category['type'] == 'expense'): 
-                            $has_expense = true;
+                        if ($category['type'] == 'Chi'): 
+                            $has_Chi = true;
                     ?>
                     <div class="col-md-6 mb-3">
                         <div class="card">
                             <div class="card-body">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <div>
-                                        <span class="badge me-2" style="background-color: <?php echo $category['color']; ?>">
-                                            <?php if ($category['icon']): ?>
-                                            <i class="<?php echo $category['icon']; ?>"></i>
-                                            <?php endif; ?>
-                                        </span>
                                         <strong><?php echo $category['name']; ?></strong>
                                     </div>
                                     <div>
@@ -160,7 +148,7 @@ include 'includes/header.php';
                     </div>
                     <?php endif; endwhile; ?>
                     
-                    <?php if (!$has_expense): ?>
+                    <?php if (!$has_Chi): ?>
                     <div class="col-12 text-center">
                         <p class="text-muted">Chưa có danh mục chi tiêu nào</p>
                     </div>
@@ -189,20 +177,9 @@ include 'includes/header.php';
                     <div class="mb-3">
                         <label class="form-label">Loại</label>
                         <select name="type" class="form-select" required>
-                            <option value="income">Thu nhập</option>
-                            <option value="expense">Chi tiêu</option>
+                            <option value="Thu">Thu nhập</option>
+                            <option value="Chi">Chi tiêu</option>
                         </select>
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label class="form-label">Màu sắc</label>
-                        <input type="color" name="color" class="form-control form-control-color" value="#007bff" title="Chọn màu">
-                    </div>
-                    
-                    <div class="mb-3">
-                        <label class="form-label">Icon (Font Awesome)</label>
-                        <input type="text" name="icon" class="form-control" placeholder="fas fa-home">
-                        <small class="text-muted">Ví dụ: fas fa-home, fas fa-car, fas fa-utensils</small>
                     </div>
                 </div>
                 <div class="modal-footer">

@@ -4,59 +4,59 @@ $db = new Database();
 $conn = $db->getConnection();
 
 // Kiểm tra đăng nhập
-if (!isset($_SESSION['user_id'])) {
+if (!isset($_SESSION['userid'])) {
     header("Location: login.php");
     exit();
 }
 
-$user_id = $_SESSION['user_id'];
+$userid = $_SESSION['userid'];
 
 // Lấy thống kê
 $current_month = date('m');
 $current_year = date('Y');
 
 // Tổng thu nhập tháng này
-$stmt = $conn->prepare("SELECT SUM(amount) as total_income FROM transactions 
-                       WHERE user_id = ? AND type = 'income' 
-                       AND MONTH(transaction_date) = ? AND YEAR(transaction_date) = ?");
-$stmt->bind_param("iii", $user_id, $current_month, $current_year);
+$stmt = $conn->prepare("SELECT SUM(amount) as total_Thu FROM transactions t inner join categories c ON t.category_id = c.id
+                       WHERE c.userid = ? AND type = 'Thu' 
+                       AND MONTH(datetime) = ? AND YEAR(datetime) = ?");
+$stmt->bind_param("iii", $userid, $current_month, $current_year);
 $stmt->execute();
-$income_result = $stmt->get_result();
-$total_income = $income_result->fetch_assoc()['total_income'] ?? 0;
+$Thu_result = $stmt->get_result();
+$total_Thu = $Thu_result->fetch_assoc()['total_Thu'] ?? 0;
 
 // Tổng chi tiêu tháng này
-$stmt = $conn->prepare("SELECT SUM(amount) as total_expense FROM transactions 
-                       WHERE user_id = ? AND type = 'expense' 
-                       AND MONTH(transaction_date) = ? AND YEAR(transaction_date) = ?");
-$stmt->bind_param("iii", $user_id, $current_month, $current_year);
+$stmt = $conn->prepare("SELECT SUM(amount) as total_Chi FROM transactions t inner join categories c ON t.category_id = c.id
+                       WHERE c.userid = ? AND type = 'Chi' 
+                       AND MONTH(datetime) = ? AND YEAR(datetime) = ?");
+$stmt->bind_param("iii", $userid, $current_month, $current_year);
 $stmt->execute();
-$expense_result = $stmt->get_result();
-$total_expense = $expense_result->fetch_assoc()['total_expense'] ?? 0;
+$Chi_result = $stmt->get_result();
+$total_Chi = $Chi_result->fetch_assoc()['total_Chi'] ?? 0;
 
 // Số dư hiện tại
-$balance = $total_income - $total_expense;
+$balance = $total_Thu - $total_Chi;
 
 // Giao dịch gần đây
-$stmt = $conn->prepare("SELECT t.*, c.name as category_name, c.color 
+$stmt = $conn->prepare("SELECT t.*, c.name,c.type as name
                        FROM transactions t 
                        JOIN categories c ON t.category_id = c.id 
-                       WHERE t.user_id = ? 
-                       ORDER BY t.transaction_date DESC, t.created_at DESC 
+                       WHERE c.userid = ? 
+                       ORDER BY t.datetime DESC 
                        LIMIT 10");
-$stmt->bind_param("i", $user_id);
+$stmt->bind_param("i", $userid);
 $stmt->execute();
 $recent_transactions = $stmt->get_result();
 
 // Thống kê theo danh mục
-$stmt = $conn->prepare("SELECT c.name, c.color, SUM(t.amount) as total 
+$stmt = $conn->prepare("SELECT c.name, SUM(t.amount) as total 
                        FROM transactions t 
                        JOIN categories c ON t.category_id = c.id 
-                       WHERE t.user_id = ? AND t.type = 'expense' 
-                       AND MONTH(t.transaction_date) = ? AND YEAR(t.transaction_date) = ?
+                       WHERE c.userid = ? AND c.type = 'Chi' 
+                       AND MONTH(t.datetime) = ? AND YEAR(t.datetime) = ?
                        GROUP BY c.id 
                        ORDER BY total DESC 
                        LIMIT 5");
-$stmt->bind_param("iii", $user_id, $current_month, $current_year);
+$stmt->bind_param("iii", $userid, $current_month, $current_year);
 $stmt->execute();
 $category_stats = $stmt->get_result();
 ?>
@@ -80,12 +80,12 @@ include 'includes/header.php';
 <!-- Thống kê nhanh -->
 <div class="row mb-4">
     <div class="col-md-4">
-        <div class="card card-income">
+        <div class="card card-Thu">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h6 class="card-subtitle mb-2 text-muted">Tổng thu nhập</h6>
-                        <h3 class="stat-number text-success"><?php echo number_format($total_income, 0, ',', '.'); ?> ₫</h3>
+                        <h3 class="stat-number text-success"><?php echo number_format($total_Thu, 0, ',', '.'); ?> ₫</h3>
                     </div>
                     <div class="icon-circle bg-success">
                         <i class="fas fa-arrow-down text-white"></i>
@@ -97,12 +97,12 @@ include 'includes/header.php';
     </div>
     
     <div class="col-md-4">
-        <div class="card card-expense">
+        <div class="card card-Chi">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
                         <h6 class="card-subtitle mb-2 text-muted">Tổng chi tiêu</h6>
-                        <h3 class="stat-number text-danger"><?php echo number_format($total_expense, 0, ',', '.'); ?> ₫</h3>
+                        <h3 class="stat-number text-danger"><?php echo number_format($total_Chi, 0, ',', '.'); ?> ₫</h3>
                     </div>
                     <div class="icon-circle bg-danger">
                         <i class="fas fa-arrow-up text-white"></i>
@@ -153,16 +153,16 @@ include 'includes/header.php';
                         </thead>
                         <tbody>
                             <?php while ($transaction = $recent_transactions->fetch_assoc()): ?>
-                            <tr class="<?php echo $transaction['type'] == 'income' ? 'transaction-income' : 'transaction-expense'; ?>">
-                                <td><?php echo date('d/m/Y', strtotime($transaction['transaction_date'])); ?></td>
+                            <tr class="<?php echo $transaction['type'] == 'Thu' ? 'transaction-Thu' : 'transaction-Chi'; ?>">
+                                <td><?php echo date('d/m/Y', strtotime($transaction['datetime'])); ?></td>
                                 <td>
-                                    <span class="badge" style="background-color: <?php echo $transaction['color']; ?>">
+                                    <span class="badge" style="background-color: <?php echo $transaction['type']=='Thu'?'green':'red'; ?>">
                                         <?php echo $transaction['category_name']; ?>
                                     </span>
                                 </td>
                                 <td><?php echo $transaction['description'] ?: 'Không có mô tả'; ?></td>
-                                <td class="text-end <?php echo $transaction['type'] == 'income' ? 'text-success' : 'text-danger'; ?>">
-                                    <?php echo ($transaction['type'] == 'income' ? '+' : '-'); ?>
+                                <td class="text-end <?php echo $transaction['type'] == 'Thu' ? 'text-success' : 'text-danger'; ?>">
+                                    <?php echo ($transaction['type'] == 'Thu' ? '+' : '-'); ?>
                                     <?php echo number_format($transaction['amount'], 0, ',', '.'); ?> ₫
                                 </td>
                             </tr>
@@ -182,71 +182,52 @@ include 'includes/header.php';
             </div>
         </div>
     </div>
-    
-    <div class="col-md-4">
-        <!-- Thống kê chi tiêu theo danh mục -->
+    <div>
+        <!-- Thống kê theo danh mục -->
         <div class="card">
             <div class="card-header">
-                <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Chi tiêu theo danh mục</h5>
+                <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Thống kê chi tiêu theo danh mục</h5>
             </div>
             <div class="card-body">
-                <div class="chart-container">
-                    <canvas id="categoryChart"></canvas>
-                </div>
-                <div class="mt-3">
-                    <ul class="list-group list-group-flush">
-                        <?php while ($cat = $category_stats->fetch_assoc()): ?>
-                        <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <span>
-                                <span class="badge me-2" style="background-color: <?php echo $cat['color']; ?>">&nbsp;</span>
-                                <?php echo $cat['name']; ?>
-                            </span>
-                            <span class="text-danger"><?php echo number_format($cat['total'], 0, ',', '.'); ?> ₫</span>
-                        </li>
-                        <?php endwhile; ?>
-                        
-                        <?php if ($category_stats->num_rows == 0): ?>
-                        <li class="list-group-item text-center">Chưa có dữ liệu chi tiêu</li>
-                        <?php endif; ?>
-                    </ul>
-                </div>
+                <canvas id="categoryChart" width="400" height="400"></canvas>
             </div>
         </div>
     </div>
+    
 </div>
 
 <script>
 // Biểu đồ danh mục
 document.addEventListener('DOMContentLoaded', function() {
-    const ctx = document.getElementById('categoryChart').getContext('2d');
-    
-    <?php
-    // Chuẩn bị dữ liệu cho biểu đồ
-    $category_stats->data_seek(0); // Reset pointer
-    $labels = [];
-    $data = [];
-    $colors = [];
-    
-    while ($cat = $category_stats->fetch_assoc()) {
-        $labels[] = $cat['name'];
-        $data[] = $cat['total'];
-        $colors[] = $cat['color'];
-    }
-    ?>
-    
-    const categoryChart = new Chart(ctx, {
+    var ctx = document.getElementById('categoryChart').getContext('2d');
+    var categoryChart = new Chart(ctx, {
         type: 'doughnut',
         data: {
-            labels: <?php echo json_encode($labels); ?>,
+            labels: [
+                <?php while ($row = $category_stats->fetch_assoc()): ?>
+                    '<?php echo $row['name']; ?>',
+                <?php endwhile; ?>
+            ],
             datasets: [{
-                data: <?php echo json_encode($data); ?>,
-                backgroundColor: <?php echo json_encode($colors); ?>,
-                borderWidth: 1
+                data: [
+                    <?php 
+                    // Reset pointer to fetch again
+                    $category_stats->data_seek(0);
+                    while ($row = $category_stats->fetch_assoc()): ?>
+                        <?php echo $row['total']; ?>,
+                    <?php endwhile; ?>
+                ],
+                backgroundColor: [
+                    '#FF6384',
+                    '#36A2EB',
+                    '#FFCE56',
+                    '#4BC0C0',
+                    '#9966FF'
+                ]
             }]
         },
         options: {
             responsive: true,
-            maintainAspectRatio: false,
             plugins: {
                 legend: {
                     position: 'bottom',
