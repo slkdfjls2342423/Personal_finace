@@ -16,19 +16,30 @@ $message = '';
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['add_transaction'])) {
     $category_id = $_POST['category_id'];
     $amount = $_POST['amount'];
-    $type = $_POST['type'];
     $description = trim($_POST['description']);
     $transaction_date = $_POST['transaction_date'];
     
-    $stmt = $conn->prepare("INSERT INTO transactions (userid, category_id, amount, type, description, transaction_date) 
-                           VALUES (?, ?, ?, ?, ?, ?)");
-    $stmt->bind_param("iidsss", $userid, $category_id, $amount, $type, $description, $transaction_date);
+    // Lấy loại từ danh mục
+    $stmt_check = $conn->prepare("SELECT type FROM categories WHERE id = ? AND userid = ?");
+    $stmt_check->bind_param("ii", $category_id, $userid);
+    $stmt_check->execute();
+    $stmt_check->bind_result($category_type);
+    $stmt_check->fetch();
+    $stmt_check->close();
+    
+
+    $datetime = $transaction_date . ' ' . date('H:i:s');
+    
+    $stmt = $conn->prepare("INSERT INTO transactions (userid, category_id, amount, descripttion, datetime) 
+                           VALUES (?, ?, ?, ?, ?)");
+    $stmt->bind_param("iidss", $userid, $category_id, $amount, $description, $datetime);
     
     if ($stmt->execute()) {
         $message = '<div class="alert alert-success">Thêm giao dịch thành công!</div>';
     } else {
-        $message = '<div class="alert alert-danger">Có lỗi xảy ra. Vui lòng thử lại!</div>';
+        $message = '<div class="alert alert-danger">Có lỗi xảy ra: ' . $conn->error . '</div>';
     }
+    $stmt->close();
 }
 
 // Xử lý xóa giao dịch
@@ -48,10 +59,15 @@ if (isset($_GET['delete'])) {
             $message = '<div class="alert alert-success">Xóa giao dịch thành công!</div>';
         }
     }
+    $stmt->close();
 }
 
-// Lấy danh sách danh mục
-$categories_result = $conn->query("SELECT * FROM categories c  WHERE userid = $userid ORDER BY type, name");
+// Lấy danh sách danh mục (reset result để dùng lại)
+$categories_query = $conn->query("SELECT * FROM categories WHERE userid = $userid ORDER BY type, name");
+$categories = [];
+while ($cat = $categories_query->fetch_assoc()) {
+    $categories[] = $cat;
+}
 
 // Lấy danh sách giao dịch với phân trang
 $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
@@ -64,7 +80,7 @@ $params = [];
 $param_types = '';
 
 if (isset($_GET['type']) && $_GET['type'] != '') {
-    $search_conditions[] = "t.type = ?";
+    $search_conditions[] = "c.type = ?";
     $params[] = $_GET['type'];
     $param_types .= 's';
 }
@@ -76,13 +92,13 @@ if (isset($_GET['category_id']) && $_GET['category_id'] != '') {
 }
 
 if (isset($_GET['start_date']) && $_GET['start_date'] != '') {
-    $search_conditions[] = "t.transaction_date >= ?";
+    $search_conditions[] = "DATE(t.datetime) >= ?";
     $params[] = $_GET['start_date'];
     $param_types .= 's';
 }
 
 if (isset($_GET['end_date']) && $_GET['end_date'] != '') {
-    $search_conditions[] = "t.transaction_date <= ?";
+    $search_conditions[] = "DATE(t.datetime) <= ?";
     $params[] = $_GET['end_date'];
     $param_types .= 's';
 }
@@ -92,34 +108,46 @@ $where_clause = count($search_conditions) > 0 ? "AND " . implode(" AND ", $searc
 // Đếm tổng số bản ghi
 $count_sql = "SELECT COUNT(*) as total FROM transactions t 
               JOIN categories c ON t.category_id = c.id 
-              WHERE c.userid = $userid $where_clause";
-$count_stmt = $conn->prepare($count_sql);
+              WHERE t.userid = $userid $where_clause";
+              
 if (!empty($params)) {
+    $count_stmt = $conn->prepare($count_sql);
     $count_stmt->bind_param($param_types, ...$params);
+    $count_stmt->execute();
+    $count_result = $count_stmt->get_result();
+} else {
+    $count_result = $conn->query($count_sql);
 }
-$count_stmt->execute();
-$count_result = $count_stmt->get_result();
 $total_records = $count_result->fetch_assoc()['total'];
 $total_pages = ceil($total_records / $limit);
 
 // Lấy dữ liệu giao dịch
-$sql = "SELECT t.*, c.name as category_name, c.type, c.type as category_type 
+$sql = "SELECT t.*, c.name as category_name, c.type as category_type 
         FROM transactions t 
         JOIN categories c ON t.category_id = c.id 
-        WHERE c.userid = $userid $where_clause 
+        WHERE t.userid = $userid $where_clause 
         ORDER BY t.datetime DESC 
         LIMIT ? OFFSET ?";
 
 $stmt = $conn->prepare($sql);
-$params[] = $limit;
-$params[] = $offset;
-$param_types .= 'ii';
 
+// Nếu có tham số tìm kiếm
 if (!empty($params)) {
+    $params[] = $limit;
+    $params[] = $offset;
+    $param_types .= 'ii';
     $stmt->bind_param($param_types, ...$params);
+} else {
+    $stmt->bind_param("ii", $limit, $offset);
 }
+
 $stmt->execute();
 $transactions_result = $stmt->get_result();
+$transactions = [];
+while ($row = $transactions_result->fetch_assoc()) {
+    $transactions[] = $row;
+}
+$stmt->close();
 ?>
 
 <?php 
@@ -155,12 +183,12 @@ include 'includes/header.php';
                 <label class="form-label">Danh mục</label>
                 <select name="category_id" class="form-select">
                     <option value="">Tất cả danh mục</option>
-                    <?php while ($cat = $categories_result->fetch_assoc()): ?>
+                    <?php foreach ($categories as $cat): ?>
                     <option value="<?php echo $cat['id']; ?>" 
                         <?php echo (isset($_GET['category_id']) && $_GET['category_id'] == $cat['id']) ? 'selected' : ''; ?>>
                         <?php echo $cat['name']; ?> (<?php echo $cat['type'] == 'Thu' ? 'Thu' : 'Chi'; ?>)
                     </option>
-                    <?php endwhile; ?>
+                    <?php endforeach; ?>
                 </select>
             </div>
             <div class="col-md-3">
@@ -202,15 +230,16 @@ include 'includes/header.php';
                     </tr>
                 </thead>
                 <tbody>
-                    <?php while ($transaction = $transactions_result->fetch_assoc()): ?>
+                    <?php if (count($transactions) > 0): ?>
+                    <?php foreach ($transactions as $transaction): ?>
                     <tr class="<?php echo $transaction['category_type'] == 'Thu' ? 'table-success' : 'table-danger'; ?>">
-                        <td><?php echo date('d/m/Y', strtotime($transaction['transaction_date'])); ?></td>
+                        <td><?php echo date('d/m/Y', strtotime($transaction['datetime'])); ?></td>
                         <td>
-                            <span class="badge" style="background-color: <?php echo $transaction['color']; ?>">
+                            <span class="badge bg-<?php echo $transaction['category_type'] == 'Thu' ? 'success' : 'danger'; ?>">
                                 <?php echo $transaction['category_name']; ?>
                             </span>
                         </td>
-                        <td><?php echo $transaction['description'] ?: 'Không có mô tả'; ?></td>
+                        <td><?php echo !empty($transaction['descripttion']) ? htmlspecialchars($transaction['descripttion']) : 'Không có mô tả'; ?></td>
                         <td>
                             <span class="badge bg-<?php echo $transaction['category_type'] == 'Thu' ? 'success' : 'danger'; ?>">
                                 <?php echo $transaction['category_type'] == 'Thu' ? 'Thu nhập' : 'Chi tiêu'; ?>
@@ -228,9 +257,8 @@ include 'includes/header.php';
                             </a>
                         </td>
                     </tr>
-                    <?php endwhile; ?>
-                    
-                    <?php if ($transactions_result->num_rows == 0): ?>
+                    <?php endforeach; ?>
+                    <?php else: ?>
                     <tr>
                         <td colspan="6" class="text-center">Không có giao dịch nào</td>
                     </tr>
@@ -245,7 +273,12 @@ include 'includes/header.php';
             <ul class="pagination justify-content-center">
                 <?php for ($i = 1; $i <= $total_pages; $i++): ?>
                 <li class="page-item <?php echo $i == $page ? 'active' : ''; ?>">
-                    <a class="page-link" href="?page=<?php echo $i; ?><?php echo isset($_GET['type']) ? '&type=' . $_GET['type'] : ''; ?><?php echo isset($_GET['category_id']) ? '&category_id=' . $_GET['category_id'] : ''; ?>">
+                    <?php
+                    $query_params = $_GET;
+                    $query_params['page'] = $i;
+                    $query_string = http_build_query($query_params);
+                    ?>
+                    <a class="page-link" href="?<?php echo $query_string; ?>">
                         <?php echo $i; ?>
                     </a>
                 </li>
@@ -268,7 +301,7 @@ include 'includes/header.php';
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label">Loại giao dịch</label>
-                        <select name="type" class="form-select" id="transactionType" required onchange="showDanhMuc()">
+                        <select name="type" class="form-select" id="transactionType" required onchange="filterCategories()">
                             <option value="">Chọn loại</option>
                             <option value="Thu">Thu nhập</option>
                             <option value="Chi">Chi tiêu</option>
@@ -278,13 +311,13 @@ include 'includes/header.php';
                     <div class="mb-3">
                         <label class="form-label">Danh mục</label>
                         <select name="category_id" class="form-select" id="categorySelect" required>
-                            <option value="">Chọn danh mục</option>
+                            <option value="">Vui lòng chọn loại trước</option>
                         </select>
                     </div>
                     
                     <div class="mb-3">
                         <label class="form-label">Số tiền (VNĐ)</label>
-                        <input type="number" name="amount" class="form-control" min="0" required>
+                        <input type="number" name="amount" class="form-control" min="1" required>
                     </div>
                     
                     <div class="mb-3">
@@ -308,40 +341,34 @@ include 'includes/header.php';
 </div>
 
 <script>
-// Load categories based on selected type
-document.addEventListener('DOMContentLoaded', function() {
-    const typeSelect = document.getElementById('transactionType');
+// Dữ liệu danh mục từ PHP
+const categories = <?php echo json_encode($categories); ?>;
+
+function filterCategories() {
+    const selectedType = document.getElementById('transactionType').value;
     const categorySelect = document.getElementById('categorySelect');
     
-});
-function showDanhMuc() {
-        const selectedType = typeSelect.value;
-        if(!selectedType) {
-            categorySelect.innerHTML = '<option value="">Chọn danh mục</option>';
-            return;
-        }
-        <?php
-            $sql = "SELECT id, name FROM categories WHERE userid = $userid and type = ? ORDER BY type, name";
-            $categories = [];
-            $stmt = $conn->prepare($sql);
-            $stmt->execute();
-            $result = $stmt->get_result();
-            while ($row = $result->fetch_assoc()) {
-                $categories[$row['type']][] = ['id' => $row['id'], 'name' => $row['name']];
-                
-            }
-        ?>
-
-        };
+    // Xóa tất cả options trừ option đầu tiên
+    categorySelect.innerHTML = '<option value="">Chọn danh mục</option>';
+    
+    if (selectedType) {
+        // Lọc danh mục theo loại
+        const filteredCategories = categories.filter(cat => cat.type === selectedType);
         
-        if (selectedType && categories[selectedType]) {
-            categories[selectedType].forEach(function(cat) {
-                const option = document.createElement('option');
-                option.value = cat.id;
-                option.textContent = cat.name;
-                categorySelect.appendChild(option);
-            });
-        }
+        // Thêm options mới
+        filteredCategories.forEach(cat => {
+            const option = document.createElement('option');
+            option.value = cat.id;
+            option.textContent = cat.name;
+            categorySelect.appendChild(option);
+        });
+    }
+}
+
+// Khởi tạo khi modal được mở
+document.getElementById('addTransactionModal').addEventListener('shown.bs.modal', function () {
+    filterCategories();
+});
 </script>
 
 <?php include 'includes/footer.php'; ?>
